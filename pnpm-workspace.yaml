@@ -1,0 +1,12 @@
+# pnpm settings (pnpm 11+ no longer reads them from .npmrc)
+autoInstallPeers: false
+enablePrePostScripts: true
+strictPeerDependencies: false
+# Otherwise pnpm prepends a document to the lockfile and GitHub's dependency graph sees no dependencies.
+# Remove once https://github.com/dependabot/dependabot-core/issues/15904 is fixed
+pmOnFail: ignore
+# Build scripts stay blocked as under pnpm 10; listed so pnpm 11+ does not fail the install
+allowBuilds:
+  bufferutil: false
+  esbuild: false
+  utf-8-validate: false
