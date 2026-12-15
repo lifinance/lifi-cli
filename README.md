@@ -6,18 +6,10 @@ A TypeScript CLI that wraps the [LI.FI REST API](https://li.quest) to give devel
 
 ## Quickstart
 
-```bash
-git clone https://github.com/lifinance/lifi-cli.git
-cd lifi-cli
-npm install && npm run build
-node dist/lifi.cjs chains
-```
-
-Once published to npm:
+Requires Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+. Bun is only needed for development.
 
 ```bash
-npm install -g @lifi/cli
-lifi chains
+npx @lifi/cli chains
 ```
 
 No API key required — works immediately with public rate limits. Add a key for higher throughput.
@@ -209,13 +201,13 @@ lifi status 0xTX_HASH --watch
 
 ## Installation
 
-### npm (primary)
+### npm (global)
 
 ```bash
 npm install -g @lifi/cli
 ```
 
-### npx (no install)
+### npx (no global install)
 
 ```bash
 npx @lifi/cli chains
@@ -223,22 +215,26 @@ npx @lifi/cli chains
 
 ## Development
 
+Use [Bun](https://bun.sh/) 1.4.5 to install dependencies, build and test. Run the built CLI with Node.js to check the consumer entry point.
+
 ```bash
 git clone https://github.com/lifinance/lifi-cli.git
 cd lifi-cli
-npm install
-npm run build
-node dist/lifi.cjs --help
+bun install --frozen-lockfile
+bun run build
+node dist/lifi.js --help
 ```
 
 ### Scripts
 
 | Script | Description |
 |--------|-------------|
-| `npm run build` | Build with tsup |
-| `npm run dev` | Watch mode |
-| `npm test` | Run tests (vitest) |
-| `npm run typecheck` | Type check (tsc --noEmit) |
+| `bun run build` | Bundle the Node.js CLI with Rolldown |
+| `bun run lint` | Check code with Oxlint and formatting with Oxfmt |
+| `bun run format` | Format source files with Oxfmt |
+| `bun run dev` | Watch mode |
+| `bun run test` | Run Vitest |
+| `bun run typecheck` | Check TypeScript 7.1 with `tsrs --noEmit` |
 
 ## License
 
