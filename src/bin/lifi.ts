@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { Command } from "commander";
 import { registerAuthCommand } from "../commands/auth.js";
 import { registerBalanceCommand } from "../commands/balance.js";

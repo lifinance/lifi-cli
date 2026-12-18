@@ -104,10 +104,12 @@ describe("formatter", () => {
 
     it("returns true when stdout is not a TTY (piped)", () => {
       const origIsTTY = process.stdout.isTTY;
-      // biome-ignore lint/suspicious/noExplicitAny: testing TTY detection requires forcing undefined onto a boolean property
-      process.stdout.isTTY = undefined as any;
-      expect(isJsonMode({})).toBe(true);
-      process.stdout.isTTY = origIsTTY;
+      try {
+        Reflect.set(process.stdout, "isTTY", undefined);
+        expect(isJsonMode({})).toBe(true);
+      } finally {
+        process.stdout.isTTY = origIsTTY;
+      }
     });
   });
 
@@ -120,9 +122,7 @@ describe("formatter", () => {
 
     it("contains no ANSI escape codes", () => {
       const result = jsonOutput({ test: "value" });
-      // ANSI escape codes start with ESC[
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentionally matching ANSI escape sequences
-      expect(result).not.toMatch(/\x1b\[/);
+      expect(result).not.toContain("\x1b[");
     });
   });
 });

@@ -34,15 +34,16 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "start": "node dist/lifi.js",
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check src/",
-    "lint:fix": "biome check --write src/",
-    "format": "biome format --write src/",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "build": "bun --bun rolldown -c && chmod +x dist/lifi.js",
+    "dev": "bun --bun rolldown -c --watch",
+    "start": "bun dist/lifi.js",
+    "typecheck": "tsrs --noEmit",
+    "lint": "oxlint src && oxfmt --check src",
+    "lint:fix": "oxlint --fix src && oxfmt --write src",
+    "format": "oxfmt --write src",
+    "test": "bun --bun vitest run",
+    "test:watch": "bun --bun vitest",
+    "lint:staged": "lint-staged",
     "clean": "rm -rf dist",
     "prepare": "husky",
     "release": "commit-and-tag-version -a -s",
@@ -50,31 +51,33 @@
     "release:beta": "commit-and-tag-version -a -s --prerelease beta"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
-  "packageManager": "pnpm@12.26.0",
-  "dependencies": {
-    "@inquirer/prompts": "^8.0.0",
-    "axios": "^1.18.0",
-    "cli-table3": "^0.6.5",
-    "commander": "^12.1.0",
-    "ora": "^8.1.0",
-    "viem": "^2.21.0",
-    "@solana/web3.js": "^1.95.0"
-  },
+  "packageManager": "bun@1.4.5",
+  "trustedDependencies": [],
   "lint-staged": {
     "src/**/*.{ts,tsx}": [
-      "biome check --no-errors-on-unmatched"
+      "oxlint",
+      "oxfmt --check"
     ]
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.4.11",
-    "@types/node": "^26.6.6",
-    "commit-and-tag-version": "^12.5.0",
+    "@inquirer/prompts": "^10.0.0",
+    "@solana/web3.js": "^3.2.1",
+    "@types/bun": "1.4.5",
+    "axios": "^1.22.0",
+    "cli-table3": "^0.6.5",
+    "commander": "^15.1.0",
+    "commit-and-tag-version": "^13.6.0",
     "husky": "^9.1.7",
-    "lint-staged": "^16.4.0",
-    "tsdown": "^0.21.8",
-    "typescript": "~5.6.0",
-    "vitest": "^2.1.0"
+    "lint-staged": "^17.7.0",
+    "ora": "^10.0.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "rolldown": "^1.5.0",
+    "tsrs": "7.1.0-rc.4",
+    "typescript": "npm:tsrs@7.1.0-rc.4",
+    "viem": "^2.58.13",
+    "vitest": "^5.1.2"
   }
 }
