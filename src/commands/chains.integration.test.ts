@@ -1,23 +1,14 @@
-import axios from "axios";
 import { beforeAll, describe, expect, it } from "vitest";
-
-const API_BASE = "https://li.quest/v1";
-const PARAMS = { integrator: "lifi-cli" };
+import { api } from "../core/http-client.js";
+import type { Chain } from "../types/index.js";
 
 const shouldRun = process.env["INTEGRATION"] === "1";
 
 describe.skipIf(!shouldRun)("chains — integration (live API)", () => {
-  let chains: Array<{
-    id: number;
-    name: string;
-    key: string;
-    chainType: string;
-    nativeToken: { symbol: string };
-    mainnet: boolean;
-  }>;
+  let chains: Chain[];
 
   beforeAll(async () => {
-    const { data } = await axios.get(`${API_BASE}/chains`, { params: PARAMS });
+    const { data } = await api.get<{ chains: Chain[] }>("/chains");
     chains = data.chains;
   });
 

@@ -1,8 +1,6 @@
-import axios from "axios";
 import { beforeAll, describe, expect, it } from "vitest";
-
-const API_BASE = "https://li.quest/v1";
-const PARAMS = { integrator: "lifi-cli" };
+import { api } from "../core/http-client.js";
+import type { ToolsResponse } from "../types/index.js";
 
 const shouldRun = process.env["INTEGRATION"] === "1";
 
@@ -11,7 +9,7 @@ describe.skipIf(!shouldRun)("tools — integration (live API)", () => {
   let exchanges: Array<{ key: string; name: string }>;
 
   beforeAll(async () => {
-    const { data } = await axios.get(`${API_BASE}/tools`, { params: PARAMS });
+    const { data } = await api.get<ToolsResponse>("/tools");
     bridges = data.bridges;
     exchanges = data.exchanges;
   });
@@ -40,9 +38,7 @@ describe.skipIf(!shouldRun)("tools — integration (live API)", () => {
   });
 
   it("filtering by chain returns a subset", async () => {
-    const { data } = await axios.get(`${API_BASE}/tools`, {
-      params: { ...PARAMS, chains: "1" },
-    });
+    const { data } = await api.get<ToolsResponse>("/tools", { params: { chains: "1" } });
     // Ethereum-only tools should be <= total tools
     expect(data.bridges.length).toBeLessThanOrEqual(bridges.length);
     expect(data.exchanges.length).toBeLessThanOrEqual(exchanges.length);

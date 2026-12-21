@@ -1,133 +1,77 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ExitCode } from "./constants.js";
-import { CliError } from "./errors.js";
-
-/** Axios interceptor managers expose a `handlers` array at runtime, but the type is not exported. */
-interface InterceptorAccess<T = unknown> {
-  handlers: Array<{
-    fulfilled: (value: T) => T;
-    rejected?: (error: unknown) => unknown;
-  }>;
-}
-
-// Mock config before importing http-client
-vi.mock("./config.js", () => ({
-  getApiKey: vi.fn(),
-}));
-
-import { getApiKey } from "./config.js";
-import { createApiClient } from "./http-client.js";
-
-const mockedGetApiKey = vi.mocked(getApiKey);
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AUTH_HEADER, ENV_API_KEY, ExitCode } from "./constants.js";
+import { api } from "./http-client.js";
 
 describe("http-client", () => {
+  const transport = vi.fn<typeof fetch>();
+
   beforeEach(() => {
-    vi.clearAllMocks();
-    mockedGetApiKey.mockReturnValue(undefined);
+    vi.stubEnv(ENV_API_KEY, "");
+    vi.stubGlobal("fetch", transport);
   });
 
-  describe("createApiClient", () => {
-    it("creates client with correct base URL", () => {
-      const client = createApiClient();
-      expect(client.defaults.baseURL).toBe("https://li.quest/v1");
-    });
-
-    it("injects API key header when key is available", async () => {
-      mockedGetApiKey.mockReturnValue("test-api-key");
-      const client = createApiClient();
-
-      // Access the request interceptor by making a config pass through it
-      const interceptors = client.interceptors.request as unknown as InterceptorAccess;
-      const handlers = interceptors.handlers;
-      expect(handlers.length).toBeGreaterThan(0);
-
-      // Simulate passing a config through the interceptor
-      const handler = handlers[0];
-      const config = { headers: {} as Record<string, string>, params: {} as Record<string, string> };
-      const result = handler.fulfilled(config);
-      expect(result.headers["X-LiFi-Api-Key"]).toBe("test-api-key");
-    });
-
-    it("does not inject API key header when no key available", async () => {
-      mockedGetApiKey.mockReturnValue(undefined);
-      const client = createApiClient();
-
-      const interceptors = client.interceptors.request as unknown as InterceptorAccess;
-      const handler = interceptors.handlers[0];
-      const config = { headers: {} as Record<string, string>, params: {} as Record<string, string> };
-      const result = handler.fulfilled(config);
-      expect(result.headers["X-LiFi-Api-Key"]).toBeUndefined();
-    });
-
-    it("injects integrator param", async () => {
-      const client = createApiClient();
-
-      const interceptors = client.interceptors.request as unknown as InterceptorAccess;
-      const handler = interceptors.handlers[0];
-      const config = { headers: {} as Record<string, string>, params: {} as Record<string, string> };
-      const result = handler.fulfilled(config);
-      expect(result.params.integrator).toBe("lifi-cli");
-    });
+  afterEach(() => {
+    transport.mockReset();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
-  describe("mapResponseError", () => {
-    it("maps 401 to CliError with AuthError exit code", async () => {
-      const client = createApiClient();
-      const interceptors = client.interceptors.response as unknown as InterceptorAccess;
-      const errorHandler = interceptors.handlers[0].rejected;
-
-      const axiosError = {
-        isAxiosError: true,
-        response: { status: 401, data: { message: "Invalid API key" } },
-      };
-
-      try {
-        await errorHandler(axiosError);
-        expect.fail("should have thrown");
-      } catch (err) {
-        expect(err).toBeInstanceOf(CliError);
-        expect((err as CliError).exitCode).toBe(ExitCode.AuthError);
-      }
+  it("keeps the versioned path and existing query while encoding command parameters", async () => {
+    transport.mockResolvedValue(Response.json({ chains: [1] }));
+    const result = await api.get("/chains?chainTypes=EVM,SVM", { params: { filter: "a&b+1" } });
+    expect(result.data).toEqual({ chains: [1] });
+    const [url, init] = transport.mock.calls[0];
+    const target = new URL(String(url));
+    expect(target.origin + target.pathname).toBe("https://li.quest/v1/chains");
+    expect(Object.fromEntries(target.searchParams)).toEqual({
+      chainTypes: "EVM,SVM",
+      filter: "a&b+1",
+      integrator: "lifi-cli",
     });
+    expect(new Headers(init?.headers).has(AUTH_HEADER)).toBe(false);
+  });
 
-    it("maps 500 to CliError with ApiError exit code", async () => {
-      const client = createApiClient();
-      const interceptors = client.interceptors.response as unknown as InterceptorAccess;
-      const errorHandler = interceptors.handlers[0].rejected;
+  it("posts JSON with the configured API key and integrator", async () => {
+    vi.stubEnv(ENV_API_KEY, "test-key");
+    transport.mockResolvedValue(Response.json({ routes: [] }));
+    await api.post("/advanced/routes", { fromAmount: "123" });
+    const [url, init] = transport.mock.calls[0];
+    expect(String(url)).toBe("https://li.quest/v1/advanced/routes?integrator=lifi-cli");
+    expect(init).toMatchObject({ method: "POST", body: '{"fromAmount":"123"}', redirect: "error" });
+    const headers = new Headers(init?.headers);
+    expect(headers.get(AUTH_HEADER)).toBe("test-key");
+    expect(headers.get("Content-Type")).toBe("application/json");
+  });
 
-      const axiosError = {
-        isAxiosError: true,
-        response: { status: 500, data: { message: "Internal error" } },
-      };
+  it("reports authentication failures using the API message", async () => {
+    transport.mockResolvedValue(Response.json({ message: "Key expired" }, { status: 401 }));
+    await expect(api.get("/keys/test")).rejects.toMatchObject({ exitCode: ExitCode.AuthError, message: "Key expired" });
+  });
 
-      try {
-        await errorHandler(axiosError);
-        expect.fail("should have thrown");
-      } catch (err) {
-        expect(err).toBeInstanceOf(CliError);
-        expect((err as CliError).exitCode).toBe(ExitCode.ApiError);
-      }
+  it("does not print an HTML gateway error", async () => {
+    transport.mockResolvedValue(new Response("<html>Bad gateway</html>", { status: 502 }));
+    await expect(api.get("/chains")).rejects.toMatchObject({ exitCode: ExitCode.ApiError, message: "HTTP 502" });
+  });
+
+  it("maps fetch failures to the network exit code", async () => {
+    transport.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(api.get("/chains")).rejects.toMatchObject({ exitCode: ExitCode.NetworkError });
+  });
+
+  it("applies the 30 second deadline through body consumption", async () => {
+    const controller = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    transport.mockImplementation(async (_, init) => {
+      const response = new Response();
+      vi.spyOn(response, "text").mockImplementation(async () => {
+        controller.abort();
+        init?.signal?.throwIfAborted();
+        return "";
+      });
+      return response;
     });
-
-    it("maps network error to CliError with NetworkError exit code", async () => {
-      const client = createApiClient();
-      const interceptors = client.interceptors.response as unknown as InterceptorAccess;
-      const errorHandler = interceptors.handlers[0].rejected;
-
-      const axiosError = {
-        isAxiosError: true,
-        response: undefined,
-        code: "ECONNREFUSED",
-        message: "connect ECONNREFUSED",
-      };
-
-      try {
-        await errorHandler(axiosError);
-        expect.fail("should have thrown");
-      } catch (err) {
-        expect(err).toBeInstanceOf(CliError);
-        expect((err as CliError).exitCode).toBe(ExitCode.NetworkError);
-      }
-    });
+    await expect(api.get("/chains")).rejects.toMatchObject({ exitCode: ExitCode.NetworkError });
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(30_000);
   });
 });

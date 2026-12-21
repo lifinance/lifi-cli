@@ -86,7 +86,7 @@ CLI for the LI.FI cross-chain bridge & DEX aggregation API.
 - **Build:** tsup — bundles to single CJS file at `dist/lifi.cjs`
 - **Test:** Vitest (97 tests, 18 test files — all passing)
 - **CLI framework:** Commander.js
-- **HTTP:** Axios (with centralized interceptors in `src/core/http-client.ts`)
+- **HTTP:** Native fetch in `src/core/http-client.ts`
 - **Prompts:** @inquirer/prompts (interactive flows in `src/core/interactive.ts`)
 - **Table output:** cli-table3, spinners via ora
 
@@ -105,9 +105,9 @@ src/
   core/
     config.ts           # API key from env var LIFI_API_KEY
     constants.ts        # API_BASE_URL, INTEGRATOR_ID, AUTH_HEADER, ExitCode enum
-    errors.ts           # CliError class, Axios error mapping, handleError
+    errors.ts           # CliError class, HTTP error mapping, handleError
     formatter.ts        # Table/JSON output formatting
-    http-client.ts      # Axios instance with auth/integrator interceptors
+    http-client.ts      # API client with auth and integrator defaults
     interactive.ts      # Spinner wrapper (ora), inquirer prompt helpers
   types/index.ts        # All TypeScript interfaces: Chain, Token, Route, Quote, Status, etc.
 ```
@@ -126,7 +126,7 @@ npm run dev            # tsup --watch
 ## Key Patterns
 - **Auth:** API key via `LIFI_API_KEY` env var only (no config file). Check with `lifi auth show` / `lifi auth test`.
 - **Global flags:** `--json`, `--no-color`, `--no-input` (disable prompts), `--verbose`.
-- **Error handling:** All Axios errors flow through `mapAxiosError()` → `CliError` with exit codes 0-5.
+- **Error handling:** The HTTP client raises `CliError` for authentication (3), API (4) and network (5) failures.
 - **Command registration:** Each command exports a `registerXCommand(program)` function called from `src/bin/lifi.ts`.
 - **Testing:** Each command has a co-located `.test.ts` file. Tests mock `src/core/http-client.ts` via `vi.mock`.
 - **API base:** `https://li.quest/v1` — all requests include `?integrator=lifi-cli`.

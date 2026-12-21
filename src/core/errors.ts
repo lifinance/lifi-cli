@@ -28,44 +28,15 @@ export function formatError(error: unknown): string {
   return "\u2717 Error: An unexpected error occurred";
 }
 
-interface AxiosLikeError {
-  isAxiosError: boolean;
-  response?: {
-    status: number;
-    data?: { message?: string };
-  };
-  code?: string;
-  message?: string;
-}
-
-export function mapAxiosError(error: AxiosLikeError): CliError {
-  const response = error.response;
-
-  if (response) {
-    const msg = response.data?.message || `HTTP ${response.status}`;
-
-    if (response.status === 401 || response.status === 403) {
-      return new CliError(msg, ExitCode.AuthError, "Check your API key with: lifi auth test");
-    }
-
-    if (response.status === 429) {
-      return new CliError(msg, ExitCode.ApiError, "Rate limited. Set an API key with: lifi auth set <key>");
-    }
-
-    if (response.status >= 400) {
-      return new CliError(msg, ExitCode.ApiError);
-    }
+export function httpError(status: number, message?: string): CliError {
+  const msg = message || `HTTP ${status}`;
+  if (status === 401 || status === 403) {
+    return new CliError(msg, ExitCode.AuthError, "Check your API key with: lifi auth test");
   }
-
-  if (error.code === "ECONNREFUSED" || error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
-    return new CliError(
-      error.message || "Network error",
-      ExitCode.NetworkError,
-      "Check your internet connection and try again.",
-    );
+  if (status === 429) {
+    return new CliError(msg, ExitCode.ApiError, "Rate limited. Set an API key with: lifi auth set <key>");
   }
-
-  return new CliError(error.message || "An unexpected error occurred", ExitCode.General);
+  return new CliError(msg, ExitCode.ApiError);
 }
 
 export function handleError(error: unknown): never {

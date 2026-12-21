@@ -12,10 +12,12 @@ export function registerHealthCommand(program: Command): void {
       const opts = command.optsWithGlobals();
       try {
         const start = Date.now();
-        const { data } = await withSpinner("Checking API health...", () => api.get("/chains"));
+        const { data } = await withSpinner("Checking API health...", () =>
+          api.get<{ chains: unknown[] } | unknown[]>("/chains"),
+        );
         const latency = Date.now() - start;
 
-        const chains = data.chains || data;
+        const chains = Array.isArray(data) ? data : data.chains;
         const result = {
           status: "ok",
           latencyMs: latency,
